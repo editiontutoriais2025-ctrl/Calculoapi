@@ -1,0 +1,128 @@
+
+import math
+from dataclasses import dataclass
+
+# ======================
+# Estruturas de Dados
+# ======================
+
+@dataclass
+class Planta:
+    especie: str
+    kc: float
+    profundidade_raiz: float  # em metros
+
+@dataclass
+class Solo:
+    tipo: str
+    capacidade_campo: float  # mm/m
+    fator: float
+
+@dataclass
+class Ambiente:
+    temperatura: float  # °C
+    umidade_relativa: float  # %
+    radiacao: float  # MJ/m²/dia
+    vento: float  # m/s
+    altitude: float  # m
+    latitude: float  # graus
+
+# ======================
+# Base de Dados das Plantas
+# ======================
+
+plantas_db = {
+    "Alface americana": Planta("Alface americana", kc=0.95, profundidade_raiz=0.30),
+    "Alface crespa": Planta("Alface crespa", kc=0.90, profundidade_raiz=0.28),
+    "Alface mimosa": Planta("Alface mimosa", kc=0.92, profundidade_raiz=0.27),
+    "Alface romana": Planta("Alface romana", kc=1.00, profundidade_raiz=0.35),
+
+    "Morango camarosa": Planta("Morango camarosa", kc=0.85, profundidade_raiz=0.25),
+    "Morango festival": Planta("Morango festival", kc=0.87, profundidade_raiz=0.25),
+    "Morango san andreas": Planta("Morango san andreas", kc=0.88, profundidade_raiz=0.25),
+    "Morango silvestre": Planta("Morango silvestre", kc=0.80, profundidade_raiz=0.20),
+    "Morango de jardim": Planta("Morango de jardim", kc=0.82, profundidade_raiz=0.22),
+    "Morango albion": Planta("Morango albion", kc=0.90, profundidade_raiz=0.25),
+    "Morango diamante": Planta("Morango diamante", kc=0.92, profundidade_raiz=0.26),
+    "Morango fênix": Planta("Morango fênix", kc=0.93, profundidade_raiz=0.26),
+}
+
+# ======================
+# Funções principais
+# ======================
+
+def calc_et0(amb: Ambiente) -> float:
+    """Cálculo simplificado de evapotranspiração de referência (Penman-Monteith FAO-56)."""
+    T = amb.temperatura
+    UR = amb.umidade_relativa
+    Rs = amb.radiacao
+    u2 = amb.vento
+
+    gamma = 0.065
+    delta = 4098 * (0.6108 * math.exp((17.27 * T) / (T + 237.3))) / ((T + 237.3) ** 2)
+
+    es = 0.6108 * math.exp((17.27 * T) / (T + 237.3))
+    ea = es * (UR / 100.0)
+
+    ET0 = (0.408 * delta * Rs + gamma * (900 / (T + 273)) * u2 * (es - ea)) / (delta + gamma * (1 + 0.34 * u2))
+    return max(0, ET0)
+
+
+def calc_irrigacao(planta: Planta, solo: Solo, amb: Ambiente, area: float) -> float:
+    """Calcula a quantidade de irrigação necessária em litros/dia."""
+    et0 = calc_et0(amb)
+    et_cultura = et0 * planta.kc
+    ajuste_solo = solo.capacidade_campo * solo.fator * planta.profundidade_raiz
+    volume = et_cultura * area * ajuste_solo
+    return volume
+
+
+# ======================
+# Programa Principal
+# ======================
+
+if __name__ == "__main__":
+    print("==== Sistema de Irrigação Inteligente ====\n")
+    print("Plantas disponíveis:\n")
+    for nome in plantas_db.keys():
+        print("-", nome)
+
+    nome_planta = input("\nDigite o nome da planta desejada exatamente como na lista: ")
+
+    if nome_planta in plantas_db:
+        planta = plantas_db[nome_planta]
+
+        # Entrada da área de cultivo
+        area = float(input("\nDigite a área de cultivo em m²: "))
+
+        # Entrada de condições ambientais
+        print("\nDigite as condições ambientais:")
+        temperatura = float(input("Temperatura média (°C): "))
+        umidade = float(input("Umidade relativa (%): "))
+        radiacao = float(input("Radiação solar (MJ/m²/dia): "))
+        vento = float(input("Velocidade do vento (m/s): "))
+        altitude = float(input("Altitude (m): "))
+        latitude = float(input("Latitude (graus): "))
+
+        amb = Ambiente(
+            temperatura=temperatura,
+            umidade_relativa=umidade,
+            radiacao=radiacao,
+            vento=vento,
+            altitude=altitude,
+            latitude=latitude
+        )
+
+        # Solo padrão (pode ser expandido futuramente para input)
+        solo = Solo(tipo="Argiloso", capacidade_campo=200, fator=0.8)
+
+        # Cálculo
+        irrigacao = calc_irrigacao(planta, solo, amb, area)
+
+        print("\n===== RESULTADO =====")
+        print(f"Planta: {nome_planta}")
+        print(f"Área: {area} m²")
+        print(f"Necessidade diária de irrigação: {irrigacao:.2f} litros/dia")
+
+    else:
+        print("\nPlanta não encontrada no banco de dados. Tente novamente.")
